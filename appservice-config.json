@@ -1,0 +1,47 @@
+{
+  "name": "app-cloudops-demo-eastus",
+  "resourceGroup": "rg-cloudops-demo",
+  "location": "eastus",
+  "appServicePlan": {
+    "name": "asp-cloudops-demo",
+    "tier": "P1v3",
+    "workerSize": "Small",
+    "autoScale": {
+      "minInstances": 1,
+      "maxInstances": 5,
+      "cpuThreshold": 70
+    }
+  },
+  "runtime": "NODE|20-lts",
+  "httpsOnly": true,
+  "slots": [
+    {
+      "name": "production",
+      "trafficWeight": 100
+    },
+    {
+      "name": "staging",
+      "trafficWeight": 0
+    }
+  ],
+  "appSettings": [
+    {
+      "name": "WEBSITE_RUN_FROM_PACKAGE",
+      "value": "1"
+    },
+    {
+      "name": "NODE_ENV",
+      "value": "production"
+    },
+    {
+      "name": "DATABASE_URL",
+      "value": "@Microsoft.KeyVault(SecretUri=https://kv-cloudops-prod.vault.azure.net/secrets/DbConnectionString/v1)",
+      "isSecretReference": true
+    },
+    {
+      "name": "AZURE_STORAGE_CONNECTION",
+      "value": "@Microsoft.KeyVault(SecretUri=https://kv-cloudops-prod.vault.azure.net/secrets/StorageAccountKey/v2)",
+      "isSecretReference": true
+    }
+  ]
+}

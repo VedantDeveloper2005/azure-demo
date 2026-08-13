@@ -1,0 +1,68 @@
+# Azure DevOps Pipeline Definition
+trigger:
+  - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  azureSubscription: 'Azure-Enterprise-Prod'
+  webAppName: 'app-cloudops-demo-eastus'
+  resourceGroup: 'rg-cloudops-demo'
+
+stages:
+- stage: Build
+  displayName: 'Build & Package'
+  jobs:
+  - job: BuildJob
+    steps:
+    - task: NodeTool@0
+      inputs:
+        versionSpec: '20.x'
+    - script: |
+        npm ci
+        npm run build
+      displayName: 'Install & Build'
+    - task: ArchiveFiles@2
+      inputs:
+        rootFolderOrFile: '$(System.DefaultWorkingDirectory)'
+        includeRootFolder: false
+        archiveType: 'zip'
+        archiveFile: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
+    - task: PublishBuildArtifacts@1
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+        ArtifactName: 'drop'
+
+- stage: DeployToStaging
+  displayName: 'Deploy to Staging Slot'
+  dependsOn: Build
+  jobs:
+  - deployment: DeployStagingJob
+    environment: 'Staging'
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - task: AzureWebApp@1
+            inputs:
+              azureSubscription: '$(azureSubscription)'
+              appType: 'webApp'
+              appName: '$(webAppName)'
+              slotName: 'staging'
+              package: '$(Pipeline.Workspace)/drop/*.zip'
+
+- stage: SwapToProduction
+  displayName: 'Swap Slots to Production'
+  dependsOn: DeployToStaging
+  jobs:
+  - job: SwapSlotsJob
+    steps:
+    - task: AzureAppServiceManage@0
+      inputs:
+        azureSubscription: '$(azureSubscription)'
+        Action: 'Swap Slots'
+        WebAppName: '$(webAppName)'
+        ResourceGroupName: '$(resourceGroup)'
+        SourceSlot: 'staging'
+        TargetSlot: 'production'
